@@ -24,7 +24,7 @@ class LogStaffActions
 {
     /** имя маршрута (без «admin.») => что показать в журнале */
     private const LABELS = [
-        'products.store' => 'Добавлен товар', 'products.update' => 'Изменён товар', 'products.destroy' => 'Удалён товар',
+        'products.store' => 'Добавлен товар', 'products.update' => 'Изменён товар', 'products.destroy' => 'Удалён товар', 'products.duplicate' => 'Создана копия товара',
         'products.bulk-price' => 'Массовое изменение цен', 'products.bulk-characteristics' => 'Массовое изменение характеристик', 'products.drive' => 'Создана папка товара на Диске',
         'categories.store' => 'Добавлена категория', 'categories.update' => 'Изменена категория', 'categories.destroy' => 'Удалена категория',
         'categories.move' => 'Изменён порядок категорий', 'categories.drive' => 'Создана папка категории на Диске',
@@ -94,7 +94,7 @@ class LogStaffActions
         if ($subject === null) {
             $subject = $request->input('name_ru') ?? $request->input('title_ru') ?? $request->input('name_uk') ?? $request->input('title_uk');
         }
-        if ($name === 'products.store' && ($product = Product::latest('id')->first())) {
+        if (in_array($name, ['products.store', 'products.duplicate'], true) && ($product = Product::latest('id')->first())) {
             $url = route('product', $product, false); // только что созданный товар — на сайте
         }
 

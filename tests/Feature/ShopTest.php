@@ -837,6 +837,44 @@ class ShopTest extends TestCase
         $this->actingAs($admin)->get(route('admin.products.index'))->assertOk()->assertSee('Массовое изменение характеристик');
     }
 
+    public function test_duplicate_product(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('products/a.jpg', 'x');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $mod = User::factory()->create(['is_moderator' => true]);
+        $cat = Category::create(['slug' => 'dp', 'name_uk' => 'К', 'name_ru' => 'К', 'sort' => 1, 'sku_start' => 10000]);
+        $p = Product::create(['category_id' => $cat->id, 'sku' => '10000', 'slug' => 'dp1', 'name_uk' => 'Скринька', 'name_ru' => 'Шкатулка', 'price' => 150, 'old_price' => 200, 'stock' => 7, 'is_active' => true, 'images' => ['products/a.jpg'], 'size_length' => 100]);
+        $ch = Characteristic::create(['name_uk' => 'М', 'name_ru' => 'Материал', 'sort' => 1]);
+        $val = CharacteristicValue::create(['characteristic_id' => $ch->id, 'value_uk' => 'Фанера', 'value_ru' => 'Фанера', 'sort' => 1]);
+        $p->characteristicValues()->sync([$val->id]);
+
+        $this->actingAs($admin)->post(route('admin.products.duplicate', $p))->assertRedirect();
+        $copy = Product::where('id', '!=', $p->id)->first();
+        $this->assertNotNull($copy);
+        $this->assertSame('Шкатулка (копия)', $copy->name_ru);
+        $this->assertSame('Скринька (копія)', $copy->name_uk);
+        $this->assertNotSame($p->slug, $copy->slug);
+        $this->assertNotSame($p->sku, $copy->sku);
+        $this->assertFalse((bool) $copy->is_active);
+        $this->assertFalse((bool) $copy->needs_review);
+        $this->assertEquals(150, $copy->price);
+        $this->assertEquals(7, $copy->stock);
+        $this->assertEquals(100, $copy->size_length);
+        $this->assertSame([$val->id], $copy->characteristicValues()->pluck('characteristic_values.id')->all());
+        // Фото скопированы в отдельные файлы
+        $this->assertCount(1, $copy->images);
+        $this->assertNotSame('products/a.jpg', $copy->images[0]);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($copy->images[0]);
+        $this->assertSame(['products/a.jpg'], Product::find($p->id)->images);
+
+        // Копия модератора уходит на проверку
+        $this->actingAs($mod)->post(route('admin.products.duplicate', $p))->assertRedirect();
+        $this->assertTrue((bool) Product::latest('id')->first()->needs_review);
+        $this->assertSame(3, Product::count());
+        $this->actingAs($admin)->get(route('admin.products.index'))->assertOk()->assertSee('Дублировать товар');
+    }
+
     public function test_site_fonts_setting(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

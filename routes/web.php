@@ -90,6 +90,7 @@ Route::middleware(SetLocale::class)->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
         Route::post('products/bulk-characteristics', [Admin\ProductController::class, 'bulkCharacteristics'])->name('products.bulk-characteristics');
         Route::post('products/bulk-price', [Admin\ProductController::class, 'bulkPrice'])->name('products.bulk-price');
+        Route::post('products/{product}/duplicate', [Admin\ProductController::class, 'duplicate'])->name('products.duplicate');
         Route::post('products/{product}/drive', [Admin\DriveController::class, 'product'])->name('products.drive');
         Route::post('categories/{category}/drive', [Admin\DriveController::class, 'category'])->name('categories.drive');
         Route::resource('products', Admin\ProductController::class)->except('show');

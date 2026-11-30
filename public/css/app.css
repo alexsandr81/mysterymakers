@@ -789,3 +789,7 @@ button.cat-toggle:hover { background: var(--tint); border-color: var(--brand); }
 .row-shift--2 > * { transform: translateX(66px); }
 .row-indent--1 { padding-left: 26px !important; }
 .row-indent--2 { padding-left: 56px !important; }
+
+/* Длинные названия категорий не налезают на соседние колонки списка товаров: обрезаются с многоточием */
+.table td[data-col="category"], .table td[data-col="sub"] { max-width: 0; overflow: hidden; }
+.table td[data-col="category"] .badge, .table td[data-col="sub"] .badge { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

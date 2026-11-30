@@ -273,6 +273,41 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('status', 'Товар создан.' . $note);
     }
 
+    /**
+     * Копия товара: те же категория, цена, размеры, описания, характеристики и праздники; новый артикул из блока
+     * категории, своя ссылка и собственные копии фото (удаление фото у копии не трогает оригинал).
+     * Копия создаётся скрытой с пометкой «(копия)» в названии — открывается форма, чтобы поправить и включить.
+     */
+    public function duplicate(Request $request, Product $product)
+    {
+        $copy = $product->replicate(['slug', 'sku', 'images', 'needs_review', 'modified_by', 'drive_folder_id']);
+        $copy->name_ru = Str::limit(trim($product->name_ru) . ' (копия)', 250, '');
+        $copy->name_uk = Str::limit(trim($product->name_uk) . ' (копія)', 250, '');
+        $copy->slug = $this->uniqueSlug($copy->name_uk);
+        $copy->sku = $product->category->nextSku();
+        $copy->is_active = false;
+
+        $images = [];
+        foreach ($product->images ?? [] as $path) {
+            if (! Storage::disk('public')->exists($path)) {
+                continue;
+            }
+            $new = dirname($path) . '/' . Str::random(40) . '.' . pathinfo($path, PATHINFO_EXTENSION);
+            Storage::disk('public')->copy($path, $new);
+            $images[] = $new;
+        }
+        $copy->images = $images;
+        $copy->needs_review = ! $request->user()->is_admin;
+        $copy->modified_by = $request->user()->is_admin ? null : $request->user()->id;
+        $copy->save();
+
+        $copy->characteristicValues()->sync($product->characteristicValues()->pluck('characteristic_values.id')->all());
+        $copy->holidays()->sync($product->holidays()->pluck('holidays.id')->all());
+        $note = \App\Services\DriveSync::note(\App\Services\DriveSync::product($copy));
+
+        return redirect()->route('admin.products.edit', $copy)->with('status', 'Создана копия товара (скрыта на сайте): поправьте название, цену и фото и включите «Показывать на сайте». Артикул: ' . $copy->sku . '.' . $note);
+    }
+
     public function edit(Product $product)
     {
         return view('admin.products.form', [
