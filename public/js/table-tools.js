@@ -38,6 +38,13 @@
             Array.prototype.forEach.call(table.querySelectorAll('td[data-fill]'), function (td) { td.colSpan = visible; });
         }
 
+        // Ширина колонки действий: по самой длинной строке значков (~36px на значок), чтобы ✎ и ✕ не выпадали за край
+        function actionsWidth() {
+            var max = 0;
+            Array.prototype.forEach.call(table.querySelectorAll('td.actions'), function (td) { max = Math.max(max, td.children.length); });
+            return max ? max * 36 + 28 : 0;
+        }
+
         function applyWidths() {
             var w = widths(), keys = Object.keys(w);
             if (!keys.length) {
@@ -50,6 +57,7 @@
             heads.forEach(function (th) {
                 if (th.hidden) return;
                 var px = w[th.dataset.col || ''] || FALLBACK;
+                if (th.dataset.col === 'act') px = Math.max(px, actionsWidth()); // колонка значков действий всегда вмещает все значки
                 th.style.width = px + 'px';
                 total += px;
             });
