@@ -886,6 +886,7 @@ class ShopTest extends TestCase
             ->assertSee('class="sidebar"', false) // дерево категорий и фильтры слева
             ->assertSee('Акция недели')         // слайдер баннеров остаётся сверху
             ->assertDontSee('class="tiles"', false) // плиток категорий нет
+            ->assertDontSee('class="catnav"', false) // и коричневого меню категорий под шапкой тоже
             ->assertDontSee('class="hero"', false);
     }
 

@@ -79,23 +79,6 @@
     </div>
 </header>
 
-<nav class="catnav">
-    <div class="container catnav__inner">
-        @foreach($menuCategories as $c)
-            <div class="catnav__item">
-                <a href="{{ route('catalog.category', $c) }}">{{ $c->name }}@if($c->children->isNotEmpty()) <small class="catnav__caret">▾</small>@endif</a>
-                @if($c->children->isNotEmpty())
-                    <div class="catnav__sub">
-                        @foreach($c->children as $child)
-                            <a href="{{ route('catalog.category', $child) }}">{{ $child->name }}</a>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        @endforeach
-    </div>
-</nav>
-
 <main class="container main">
     @if(session('status'))
         <div class="flash flash--ok">{{ session('status') }}</div>
