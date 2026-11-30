@@ -875,6 +875,20 @@ class ShopTest extends TestCase
         $this->actingAs($admin)->get(route('admin.products.index'))->assertOk()->assertSee('Дублировать товар');
     }
 
+    public function test_home_page_is_the_catalog(): void
+    {
+        $cat = Category::create(['slug' => 'hm', 'name_uk' => 'Скриньки', 'name_ru' => 'Шкатулки', 'sort' => 1, 'sku_start' => 10000]);
+        Product::create(['category_id' => $cat->id, 'sku' => '10000', 'slug' => 'hm1', 'name_uk' => 'Домашній товар', 'name_ru' => 'Домашний товар', 'price' => 10, 'stock' => 1, 'is_active' => true]);
+        \App\Models\Banner::create(['title_uk' => 'Акція тижня', 'title_ru' => 'Акция недели', 'image' => 'banners/x.jpg', 'is_active' => true, 'sort' => 1]);
+
+        $this->withSession(['locale' => 'ru'])->get('/')->assertOk()
+            ->assertSee('Домашний товар')      // товары каталога прямо на главной
+            ->assertSee('class="sidebar"', false) // дерево категорий и фильтры слева
+            ->assertSee('Акция недели')         // слайдер баннеров остаётся сверху
+            ->assertDontSee('class="tiles"', false) // плиток категорий нет
+            ->assertDontSee('class="hero"', false);
+    }
+
     public function test_site_fonts_setting(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

@@ -3,6 +3,7 @@
 @section('title', $category?->name ?? ($q !== '' ? __('shop.found_for') . ' «' . $q . '»' : __('shop.all_products')))
 
 @section('content')
+@isset($banners)@include('partials.banner-slider')@endisset
 @php $topCategories = \App\Models\Category::whereNull('parent_id')->with('children')->orderBy('sort')->get(); @endphp
 
 <div class="layout">

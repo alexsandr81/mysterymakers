@@ -3,18 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Banner;
-use App\Models\Category;
-use App\Models\Product;
+use Illuminate\Http\Request;
 
+/** Главная страница = каталог (с фильтрами и деревом категорий слева); сверху — слайдер баннеров, если они есть */
 class HomeController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('home', [
-            'banners' => Banner::where('is_active', true)->orderBy('sort')->orderBy('id')->get(),
-            'categories' => Category::whereNull('parent_id')->orderBy('sort')->get(),
-            'sale' => Product::active()->withRating()->whereNotNull('old_price')->whereColumn('old_price', '>', 'price')->latest()->take(4)->get(),
-            'latest' => Product::active()->withRating()->latest()->take(8)->get(),
-        ]);
+        return app(CatalogController::class)->index($request)->with(
+            'banners', Banner::where('is_active', true)->orderBy('sort')->orderBy('id')->get()
+        );
     }
 }
