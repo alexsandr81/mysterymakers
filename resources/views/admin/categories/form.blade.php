@@ -17,6 +17,13 @@
     <label>Название (рус.)
         <input type="text" name="name_ru" value="{{ old('name_ru', $category->name_ru) }}" required>
     </label>
+    <label>Описание (укр.)
+        <textarea name="description_uk" rows="5">{{ old('description_uk', $category->description_uk) }}</textarea>
+        <span class="muted">Необязательно. 2–3 абзаца о категории: что за изделия, из чего, для чего, кому подойдут. Показывается под товарами и помогает сайту находиться в Google. Начало текста (до 160 символов) — описание страницы в результатах поиска.</span>
+    </label>
+    <label>Описание (рус.)
+        <textarea name="description_ru" rows="5">{{ old('description_ru', $category->description_ru) }}</textarea>
+    </label>
     <label>Родительская категория
         <select name="parent_id">
             <option value="">— нет (верхний уровень) —</option>

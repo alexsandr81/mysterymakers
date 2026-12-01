@@ -354,8 +354,8 @@ class ShopTest extends TestCase
         $this->assertSame($mod->id, $p->modified_by);
 
         // На сайте виден сразу, но без цены и без покупки
-        $this->withSession(['locale' => 'ru'])->get(route('product', $p))->assertOk()->assertSee('Цена уточняется')->assertDontSee('name="quantity"', false);
-        $this->withSession(['locale' => 'ru'])->get('/catalog')->assertOk()->assertSee('Шкатулка')->assertSee('Цена уточняется');
+        $this->get('/ru/product/' . $p->slug)->assertOk()->assertSee('Цена уточняется')->assertDontSee('name="quantity"', false);
+        $this->get('/ru/catalog')->assertOk()->assertSee('Шкатулка')->assertSee('Цена уточняется');
         $this->post(route('cart.add', $p))->assertNotFound();
 
         // Модератор тоже может поставить цену — товар всё равно остаётся «на проверку»
@@ -372,7 +372,7 @@ class ShopTest extends TestCase
         // Журнал: добавление и изменение, с именем модератора и ссылкой на товар
         $this->assertSame(2, \App\Models\Activity::count());
         $this->actingAs($admin)->get(route('admin.activity.index'))->assertOk()
-            ->assertSee('Жена')->assertSee('Добавлен товар')->assertSee('Изменён товар')->assertSee('Шкатулка')->assertSee(route('admin.products.edit', $p), false);
+            ->assertSee('Жена')->assertSee('Добавлен товар')->assertSee('Изменён товар')->assertSee('Шкатулка')->assertSee('/product/' . $p->slug . '"', false); // ссылка ведёт на товар на сайте
 
         // Счётчик «новое» у администратора обнуляется после просмотра журнала
         $this->assertSame(0, \App\Models\Activity::unseenCount($admin->fresh()));
@@ -388,7 +388,7 @@ class ShopTest extends TestCase
         $this->actingAs($admin)->put(route('admin.products.update', $p), $base + ['price' => 450, 'reviewed' => 1])->assertSessionHasNoErrors();
         $this->assertSame($n, \App\Models\Activity::count());
         $this->assertFalse($p->fresh()->needs_review);
-        $this->withSession(['locale' => 'ru'])->get(route('product', $p))->assertOk()->assertSee('name="quantity"', false);
+        $this->get('/ru/product/' . $p->slug)->assertOk()->assertSee('name="quantity"', false);
 
         // Метка возвращается после правки модератора; ✔ и массовая отметка у администратора её снимают
         $this->actingAs($mod)->put(route('admin.products.update', $p), array_merge($base, ['name_ru' => 'Шкатулка 2', 'price' => 450]))->assertRedirect();
@@ -732,7 +732,7 @@ class ShopTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $cat = Category::create(['slug' => 'dk', 'name_uk' => 'К', 'name_ru' => 'Папочная', 'sort' => 1, 'sku_start' => 10000]);
         Category::whereKey($cat->id)->update(['drive_folder_id' => 'FOLDER123']);
-        Product::create(['name_uk' => 'Т', 'name_ru' => 'Т', 'slug' => 't', 'price' => 10, 'stock' => 1, 'is_active' => 1, 'category_id' => $cat->id]);
+        Product::create(['sku' => '10000', 'name_uk' => 'Т', 'name_ru' => 'Т', 'slug' => 't', 'price' => 10, 'stock' => 1, 'is_active' => 1, 'category_id' => $cat->id]);
         $this->actingAs($admin)->get(route('admin.products.index'))->assertOk()->assertSee('FOLDER123');
         $this->actingAs($admin)->get(route('admin.categories.index'))->assertOk()->assertSee('FOLDER123');
     }
@@ -881,7 +881,7 @@ class ShopTest extends TestCase
         Product::create(['category_id' => $cat->id, 'sku' => '10000', 'slug' => 'hm1', 'name_uk' => 'Домашній товар', 'name_ru' => 'Домашний товар', 'price' => 10, 'stock' => 1, 'is_active' => true]);
         \App\Models\Banner::create(['title_uk' => 'Акція тижня', 'title_ru' => 'Акция недели', 'image' => 'banners/x.jpg', 'is_active' => true, 'sort' => 1]);
 
-        $this->withSession(['locale' => 'ru'])->get('/')->assertOk()
+        $this->get('/ru')->assertOk()
             ->assertSee('Домашний товар')      // товары каталога прямо на главной
             ->assertSee('class="sidebar"', false) // дерево категорий и фильтры слева
             ->assertSee('Акция недели')         // слайдер баннеров остаётся сверху
@@ -967,7 +967,124 @@ class ShopTest extends TestCase
         $this->assertTrue(\App\Models\Holiday::where('name_ru', 'Хэллоуин')->exists());
 
         // В фильтре видны только праздники, у которых есть товары; выбор «Новый год» оставляет один товар
-        $this->withSession(['locale' => 'ru'])->get('/catalog')->assertOk()->assertSee('Праздник / повод')->assertSee('Хэллоуин')->assertDontSee('Пасха');
-        $this->withSession(['locale' => 'ru'])->get('/catalog?hol[]=' . $ny->id)->assertOk()->assertSee('Ёлка')->assertDontSee('Шкатулка');
+        $this->get('/ru/catalog')->assertOk()->assertSee('Праздник / повод')->assertSee('Хэллоуин')->assertDontSee('Пасха');
+        $this->get('/ru/catalog?hol[]=' . $ny->id)->assertOk()->assertSee('Ёлка')->assertDontSee('Шкатулка');
+    }
+
+    public function test_security_hardening(): void
+    {
+        Mail::fake();
+        config(['shop.novaposhta.api_key' => null]);
+        $p = $this->product(5);
+
+        // Заголовки безопасности на страницах сайта
+        $this->get('/')->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Товар без цены нельзя положить в корзину и через PATCH, и нельзя оформить
+        $p->update(['price' => 0]);
+        $this->patch(route('cart.update', $p), ['quantity' => 2])->assertNotFound();
+        $this->withSession(['cart' => [$p->id => 1]])->post('/checkout', [
+            'first_name' => 'Иван', 'last_name' => 'Петров', 'phone' => '0501234567',
+            'delivery' => 'ukrposhta', 'payment' => 'cod', 'up_city' => 'Киев', 'up_index' => '01001',
+        ])->assertSessionHasErrors('cart');
+        $this->assertSame(0, Order::count());
+
+        // Подбор пароля: после 10 попыток в минуту — 429
+        for ($i = 0; $i < 10; $i++) {
+            $this->post('/login', ['email' => 'x@example.com', 'password' => 'wrong']);
+        }
+        $this->post('/login', ['email' => 'x@example.com', 'password' => 'wrong'])->assertStatus(429);
+
+        // У каждого ограничения свой счётчик: подсказки Новой Почты не расходуют лимит оформления заказа
+        $p->update(['price' => 500]);
+        config(['shop.novaposhta.api_key' => null]);
+        for ($i = 0; $i < 12; $i++) {
+            $this->get('/np/cities?q=Ки');
+        }
+        $this->withSession(['cart' => [$p->id => 1]])->post('/checkout', [
+            'first_name' => 'Иван', 'last_name' => 'Петров', 'phone' => '0501234567',
+            'delivery' => 'ukrposhta', 'payment' => 'cod', 'up_city' => 'Киев', 'up_index' => '01001',
+        ])->assertRedirect(route('checkout.done'));
+    }
+
+    public function test_russian_version_has_own_urls_and_hreflang(): void
+    {
+        $p = $this->product();
+
+        // Без префикса — всегда украинский (даже если в сессии русский), /ru — русский
+        $this->withSession(['locale' => 'ru'])->get('/product/test-product')->assertOk()
+            ->assertSee('Тестовий товар')->assertSee('<html lang="uk">', false);
+        $this->get('/ru/product/test-product')->assertOk()
+            ->assertSee('Тестовый товар')->assertSee('<html lang="ru">', false)
+            ->assertSee('<link rel="canonical" href="' . url('/ru/product/test-product') . '">', false)
+            ->assertSee('hreflang="uk" href="' . url('/product/test-product') . '"', false)
+            ->assertSee('hreflang="ru" href="' . url('/ru/product/test-product') . '"', false)
+            ->assertSee('hreflang="x-default" href="' . url('/product/test-product') . '"', false)
+            // ссылки внутри русской версии ведут на русские адреса
+            ->assertSee('href="' . url('/ru/catalog/test') . '"', false)
+            // переключатель языка ведёт на ту же страницу на другом языке
+            ->assertSee('href="' . url('/product/test-product') . '" hreflang="uk"', false);
+
+        // Язык запоминается для служебных адресов; старый /lang/… ведёт на ту же страницу
+        $this->get('/ru/catalog');
+        $this->assertSame('ru', session('locale'));
+        $this->from(url('/ru/product/test-product'))->get('/lang/uk')->assertRedirect(url('/product/test-product'));
+
+        // Корзина на русской версии: после добавления — обратно на русскую страницу
+        $this->from(url('/ru/product/test-product'))->post('/ru/cart/add/' . $p->id)->assertRedirect(url('/ru/product/test-product'));
+        $this->get('/ru/cart')->assertOk()->assertSee('Тестовый товар')->assertSee('noindex, follow', false);
+    }
+
+    public function test_seo_tags_titles_and_sitemap(): void
+    {
+        Setting::put('site_name', 'MysteryMakers');
+        Setting::put('tagline_uk', 'Майстерня виробів з фанери');
+        $p = $this->product();
+        $p->category->update(['description_uk' => "Скриньки з фанери ручної роботи.\nДругий абзац.", 'description_ru' => 'Шкатулки из фанеры.']);
+        Category::create(['slug' => 'empty', 'name_uk' => 'Порожня', 'name_ru' => 'Пустая', 'sort' => 2]);
+
+        // Главная: название и подпись магазина, разметка магазина
+        $this->get('/')->assertOk()
+            ->assertSee('<title>MysteryMakers — Майстерня виробів з фанери</title>', false)
+            ->assertSee('"@type":"Organization"', false)
+            ->assertSee('<meta name="robots" content="index, follow">', false);
+
+        // «Все товары» — дубль главной: canonical на главную
+        $this->get('/catalog')->assertOk()->assertSee('<link rel="canonical" href="' . url('/') . '">', false);
+
+        // Поиск, фильтры и сортировка — не индексируются
+        $this->get('/catalog?q=test')->assertOk()->assertSee('noindex, follow', false)->assertDontSee('rel="alternate" hreflang', false);
+        $this->get('/catalog/test?sort=price_asc')->assertOk()->assertSee('noindex, follow', false);
+
+        // Страница 2 — свой canonical
+        $this->get('/catalog/test?page=2')->assertOk()->assertSee('<link rel="canonical" href="' . url('/catalog/test?page=2') . '">', false);
+
+        // Категория: текст под товарами, описание страницы из него, хлебные крошки
+        $this->get('/catalog/test')->assertOk()
+            ->assertSee('class="category-text"', false)->assertSee('Другий абзац')
+            ->assertSee('<meta name="description" content="Скриньки з фанери ручної роботи. Другий абзац.">', false)
+            ->assertSee('"@type":"BreadcrumbList"', false);
+
+        // Товар без описания — описание страницы собирается само
+        $this->get('/product/test-product')->assertOk()
+            ->assertSee('Тестовий товар — купити в інтернет-магазині MysteryMakers', false)
+            ->assertSee('"@type":"BreadcrumbList"', false);
+
+        // Карта сайта: обе версии, hreflang, без пустых категорий и без /catalog
+        $this->get('/sitemap.xml')->assertOk()
+            ->assertSee('<loc>' . url('/product/test-product') . '</loc>', false)
+            ->assertSee('<loc>' . url('/ru/product/test-product') . '</loc>', false)
+            ->assertSee('<loc>' . url('/ru') . '</loc>', false)
+            ->assertSee('hreflang="x-default"', false)
+            ->assertDontSee('/catalog/empty', false)
+            ->assertDontSee('<loc>' . url('/catalog') . '</loc>', false);
+
+        // Описание категории в админке
+        $admin = User::create(['name' => 'A', 'email' => 'seo-admin@example.com', 'password' => 'password123']);
+        $admin->is_admin = true;
+        $admin->save();
+        $this->actingAs($admin)->get(route('admin.categories.edit', $p->category))->assertOk()->assertSee('name="description_uk"', false);
     }
 }

@@ -8,15 +8,34 @@
         $siteTagline = \App\Models\Setting::tagline();
         $nameParts = preg_split('/\s+/u', trim($siteName), 2); // «Mystery Makers» → «Mystery» + «Makers»
     @endphp
-    <title>@yield('title', $siteName) — {{ $siteName }}</title>
-    <meta name="description" content="@yield('description', \App\Models\Setting::description() ?: $siteTagline)">
-    <link rel="canonical" href="{{ url()->current() }}">
+    @php
+        // yieldContent уже экранирует значения (и значения по умолчанию), поэтому ниже они выводятся через {!! !!}
+        $seo = \App\Support\Seo::meta();
+        $pageTitle = $__env->hasSection('full_title') ? trim($__env->yieldContent('full_title')) : trim($__env->yieldContent('title', $siteName)) . ' — ' . e($siteName);
+        $ogTitle = $__env->hasSection('full_title') ? $pageTitle : trim($__env->yieldContent('title', $siteName));
+        $pageDescription = trim($__env->yieldContent('description', \App\Models\Setting::description() ?: $siteTagline));
+        $ogImage = $__env->hasSection('og_image') ? trim($__env->yieldContent('og_image')) : e((string) \App\Support\Seo::defaultImage());
+    @endphp
+    <title>{!! $pageTitle !!}</title>
+    <meta name="description" content="{!! $pageDescription !!}">
+    <meta name="robots" content="{{ $seo['robots'] }}">
+    <link rel="canonical" href="{{ $seo['canonical'] }}">
+    @foreach($seo['alternates'] as $code => $href)
+    <link rel="alternate" hreflang="{{ $code }}" href="{{ $href }}">
+    @endforeach
+    @if(isset($seo['alternates'][\App\Support\LocaleUrl::DEFAULT]))
+    <link rel="alternate" hreflang="x-default" href="{{ $seo['alternates'][\App\Support\LocaleUrl::DEFAULT] }}">
+    @endif
     <meta property="og:site_name" content="{{ $siteName }}">
+    <meta property="og:locale" content="{{ app()->getLocale() === 'ru' ? 'ru_RU' : 'uk_UA' }}">
     <meta property="og:type" content="@yield('og_type', 'website')">
-    <meta property="og:title" content="@yield('title', $siteName)">
-    <meta property="og:description" content="@yield('description', \App\Models\Setting::description() ?: $siteTagline)">
-    <meta property="og:url" content="{{ url()->current() }}">
-    @hasSection('og_image')<meta property="og:image" content="@yield('og_image')">@endif
+    <meta property="og:title" content="{!! $ogTitle !!}">
+    <meta property="og:description" content="{!! $pageDescription !!}">
+    <meta property="og:url" content="{{ $seo['canonical'] }}">
+    @if($ogImage !== '')
+    <meta property="og:image" content="{!! $ogImage !!}">
+    <meta name="twitter:card" content="summary_large_image">
+    @endif
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,8 +58,9 @@
         <span>{{ $siteTagline }}</span>
         <div class="topbar__right">
             <div class="langs">
+                @php $langLinks = \App\Support\LocaleUrl::alternates(); @endphp
                 @foreach(['uk' => 'UA', 'ru' => 'RU'] as $code => $label)
-                    <a href="{{ route('locale', $code) }}" class="langflag langflag--{{ $code }} {{ app()->getLocale() === $code ? 'is-active' : '' }}" title="{{ $code === 'uk' ? 'Українська' : 'Русский' }}" @if(app()->getLocale() === $code) aria-current="true" @endif><span>{{ $label }}</span></a>
+                    <a href="{{ $langLinks[$code] ?? route('locale', $code) }}" hreflang="{{ $code }}" class="langflag langflag--{{ $code }} {{ app()->getLocale() === $code ? 'is-active' : '' }}" title="{{ $code === 'uk' ? 'Українська' : 'Русский' }}" @if(app()->getLocale() === $code) aria-current="true" @endif><span>{{ $label }}</span></a>
                 @endforeach
             </div>
             @include('partials.theme-button', ['title' => __('shop.theme')])

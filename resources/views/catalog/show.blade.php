@@ -3,7 +3,7 @@
 @php use App\Support\Money; @endphp
 
 @section('title', $product->name)
-@section('description', \Illuminate\Support\Str::limit(strip_tags((string) $product->description), 150))
+@section('description', \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', strip_tags((string) $product->description)), 160) ?: __('shop.seo_product_description', ['name' => $product->name, 'site' => \App\Models\Setting::siteName(), 'sku' => $product->sku]))
 
 @section('og_type', 'product')
 @section('og_image', $product->main_image)
@@ -15,6 +15,7 @@
         '@type' => 'Product',
         'name' => $product->name,
         'sku' => $product->sku,
+        'brand' => ['@type' => 'Brand', 'name' => \App\Models\Setting::siteName()],
         'image' => $product->image_urls,
         'description' => \Illuminate\Support\Str::limit(strip_tags((string) $product->description), 300),
         'offers' => [
@@ -37,6 +38,7 @@
     }
 @endphp
 <script type="application/ld+json">{!! json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+{!! \App\Support\Seo::jsonLd(\App\Support\Seo::breadcrumbs($product->category, $product->name, route('product', $product))) !!}
 @endpush
 
 @section('content')

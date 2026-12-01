@@ -227,6 +227,8 @@ class CategoryController extends Controller
         return $request->validate([
             'name_uk' => ['required', 'string', 'max:255'],
             'name_ru' => ['required', 'string', 'max:255'],
+            'description_uk' => ['nullable', 'string', 'max:5000'],
+            'description_ru' => ['nullable', 'string', 'max:5000'],
             'parent_id' => ['nullable', 'exists:categories,id'],
             'sort' => ['required', 'integer', 'min:0'],
             'sku_start' => ['nullable', 'integer', 'min:1', 'max:99999999'],

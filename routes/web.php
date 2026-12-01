@@ -18,6 +18,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\LogStaffActions;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -30,12 +31,12 @@ if (str_starts_with((string) config('app.url'), 'https://')
     URL::forceScheme('https');
 }
 
-Route::middleware(SetLocale::class)->group(function () {
-
+// Страницы витрины. Регистрируются дважды: украинская версия без префикса (/product/x)
+// и русская с префиксом /ru (/ru/product/x, имена маршрутов «ru.…»). Ссылки route('product', …)
+// сами получают нужный префикс по текущему языку — см. App\Support\LocaleUrl.
+// У каждого ограничения частоты свой счётчик (третий параметр throttle), иначе в Laravel они общие на все адреса.
+$storefront = function () {
     Route::get('/', [HomeController::class, 'index'])->name('home');
-    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
-    Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
-    Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale');
 
     // Каталог и поиск
     Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');
@@ -45,11 +46,6 @@ Route::middleware(SetLocale::class)->group(function () {
     // Статические страницы («Доставка», «Контакты», «О нас»...)
     Route::get('/page/{page:slug}', [PageController::class, 'show'])->name('page');
 
-    // Подсказки Новой Почты (форма заказа)
-    Route::get('/np/cities', [NovaPoshtaController::class, 'cities'])->middleware('throttle:60,1')->name('np.cities');
-    Route::get('/np/streets', [NovaPoshtaController::class, 'streets'])->middleware('throttle:90,1')->name('np.streets');
-    Route::get('/np/warehouses', [NovaPoshtaController::class, 'warehouses'])->middleware('throttle:90,1')->name('np.warehouses');
-
     // Корзина
     Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
     Route::post('/cart/add/{product}', [CartController::class, 'add'])->name('cart.add');
@@ -58,32 +54,52 @@ Route::middleware(SetLocale::class)->group(function () {
 
     // Оформление заказа (доступно и гостям)
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1,checkout')->name('checkout.store');
     Route::get('/checkout/done', [CheckoutController::class, 'done'])->name('checkout.done');
 
     // Вход / регистрация
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1,login');
         Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-        Route::post('/register', [AuthController::class, 'register']);
-        Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('google.redirect');
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1,register');
 
         // Восстановление пароля
         Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
-        Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+        Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,forgot')->name('password.email');
         Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
-        Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
+        Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1,reset')->name('password.update');
     });
 
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/account', [AccountController::class, 'index'])->name('account');
         Route::patch('/account', [AccountController::class, 'update'])->name('account.update');
-        Route::patch('/account/password', [AccountController::class, 'password'])->name('account.password');
-        Route::post('/product/{product:slug}/reviews', [ReviewController::class, 'store'])->middleware('throttle:10,1')->name('reviews.store');
+        Route::patch('/account/password', [AccountController::class, 'password'])->middleware('throttle:10,1,password')->name('account.password');
+        Route::post('/product/{product:slug}/reviews', [ReviewController::class, 'store'])->middleware('throttle:10,1,reviews')->name('reviews.store');
         Route::post('/favorites/{product}', [FavoriteController::class, 'toggle'])->name('favorites.toggle');
     });
+};
+
+Route::middleware(SecurityHeaders::class)->group(function () use ($storefront) {
+    Route::middleware(SetLocale::class . ':uk')->group($storefront);
+    Route::prefix('ru')->name('ru.')->middleware(SetLocale::class . ':ru')->group($storefront);
+});
+
+// Служебные адреса: одни на оба языка, язык берётся из сессии (тот, на котором человек был на сайте)
+Route::middleware([SecurityHeaders::class, SetLocale::class])->group(function () {
+
+    Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+    Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale');
+
+    // Вход через Google: адрес возврата один (он прописан в настройках Google)
+    Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->middleware('guest')->name('google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+    // Подсказки Новой Почты (форма заказа)
+    Route::get('/np/cities', [NovaPoshtaController::class, 'cities'])->middleware('throttle:60,1,np')->name('np.cities');
+    Route::get('/np/streets', [NovaPoshtaController::class, 'streets'])->middleware('throttle:90,1,np')->name('np.streets');
+    Route::get('/np/warehouses', [NovaPoshtaController::class, 'warehouses'])->middleware('throttle:90,1,np')->name('np.warehouses');
 
     // Админка: администратор и модератор (у модератора права те же; его действия пишутся в журнал, а товары идут «на проверку»)
     Route::prefix('admin')->name('admin.')->middleware(['auth', EnsureStaff::class, LogStaffActions::class])->group(function () {

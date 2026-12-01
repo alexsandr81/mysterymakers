@@ -1,6 +1,31 @@
 @extends('layouts.app')
 
-@section('title', $category?->name ?? ($q !== '' ? __('shop.found_for') . ' «' . $q . '»' : __('shop.all_products')))
+@php
+    $siteName = \App\Models\Setting::siteName();
+    $isFiltered = request()->hasAny(\App\Support\Seo::FILTER_KEYS);
+    $firstPage = $products->currentPage() === 1;
+    // Текст категории: под товарами (только на первой странице без фильтров) и в описании страницы для поисковиков
+    $categoryText = $category ? trim((string) $category->description) : '';
+    $pageSuffix = $firstPage ? '' : ' — ' . __('shop.seo_page', ['n' => $products->currentPage()]);
+@endphp
+
+@section('title', ($category?->name ?? ($q !== '' ? __('shop.found_for') . ' «' . $q . '»' : __('shop.all_products'))) . $pageSuffix)
+
+@if(!empty($isHome) && !$isFiltered)
+    {{-- Главная: «MysteryMakers — майстерня виробів з фанери» --}}
+    @section('full_title', $siteName . (\App\Models\Setting::tagline() ? ' — ' . \App\Models\Setting::tagline() : '') . $pageSuffix)
+@endif
+
+@if($category)
+    @section('description', \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', $categoryText), 160) ?: __('shop.seo_category_description', ['name' => $category->name, 'site' => $siteName]))
+    @push('head')
+        {!! \App\Support\Seo::jsonLd(\App\Support\Seo::breadcrumbs($category)) !!}
+    @endpush
+@elseif(!empty($isHome) && !$isFiltered && $firstPage)
+    @push('head')
+        {!! \App\Support\Seo::jsonLd(\App\Support\Seo::organization()) !!}
+    @endpush
+@endif
 
 @section('content')
 @isset($banners)@include('partials.banner-slider')@endisset
@@ -114,6 +139,10 @@
             <div class="pager">{{ $products->links('partials.pagination') }}</div>
         @else
             <p class="muted">{{ __('shop.nothing_found') }}</p>
+        @endif
+
+        @if($categoryText !== '' && $firstPage && !$isFiltered)
+            <div class="category-text">{!! nl2br(e($categoryText)) !!}</div>
         @endif
     </section>
 </div>

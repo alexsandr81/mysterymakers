@@ -116,7 +116,7 @@ class CheckoutController extends Controller
             $lines = [];
             foreach ($raw as $productId => $qty) {
                 $product = $products->get($productId);
-                if (!$product || $product->stock < $qty) {
+                if (!$product || !$product->has_price || $product->stock < $qty) {
                     throw ValidationException::withMessages([
                         'cart' => __('shop.not_enough_stock', ['name' => $product?->name ?? '#' . $productId]),
                     ]);

@@ -7,7 +7,16 @@ Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
 Disallow: /reset-password
+Disallow: /ru/cart
+Disallow: /ru/checkout
+Disallow: /ru/account
+Disallow: /ru/login
+Disallow: /ru/register
+Disallow: /ru/forgot-password
+Disallow: /ru/reset-password
 Disallow: /np/
+Disallow: /lang/
+Disallow: /auth/
 
 # После переноса на домен добавьте строку (подставьте свой адрес):
 # Sitemap: https://ваш-домен/sitemap.xml

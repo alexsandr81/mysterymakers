@@ -11,7 +11,7 @@ class Category extends Model
 {
     use Localized;
 
-    protected $fillable = ['parent_id', 'slug', 'name_uk', 'name_ru', 'sort', 'sku_start'];
+    protected $fillable = ['parent_id', 'slug', 'name_uk', 'name_ru', 'description_uk', 'description_ru', 'sort', 'sku_start'];
 
     /** Размер блока артикулов: категория верхнего уровня — 10 000, подкатегория — 1000 внутри блока родителя */
     public const TOP_BLOCK = 10000;
@@ -68,6 +68,12 @@ class Category extends Model
     public function getNameAttribute(): ?string
     {
         return $this->localized('name');
+    }
+
+    /** Текст о категории на языке сайта (если на нём пусто — на другом) */
+    public function getDescriptionAttribute(): ?string
+    {
+        return $this->localized('description');
     }
 
     /** Уникальный slug из названия (для категорий, созданных «на лету» из формы товара) */

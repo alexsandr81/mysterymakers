@@ -10,8 +10,9 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
-        return app(CatalogController::class)->index($request)->with(
-            'banners', Banner::where('is_active', true)->orderBy('sort')->orderBy('id')->get()
-        );
+        return app(CatalogController::class)->index($request)->with([
+            'banners' => Banner::where('is_active', true)->orderBy('sort')->orderBy('id')->get(),
+            'isHome' => true,
+        ]);
     }
 }

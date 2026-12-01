@@ -26,7 +26,11 @@ class CartController extends Controller
 
     public function update(Request $request, Cart $cart, Product $product)
     {
-        $cart->set($product, (int) $request->input('quantity', 1));
+        $qty = (int) $request->input('quantity', 1);
+        // Менять количество можно только у товара, который уже лежит в корзине (или который можно купить):
+        // иначе через PATCH в корзину попадали товары без цены и не в наличии
+        abort_unless($qty < 1 || array_key_exists($product->id, $cart->raw()) || ($product->is_active && $product->purchasable), 404);
+        $cart->set($product, $qty);
 
         return back();
     }

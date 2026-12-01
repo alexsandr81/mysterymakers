@@ -163,6 +163,9 @@ class BackupController extends Controller
                 if ($rel === '' || str_contains($rel, '..') || str_contains($rel, '\\') || str_starts_with($rel, '/') || preg_match('/^[A-Za-z]:/', $rel)) {
                     continue; // защита от выхода за пределы папки
                 }
+                if (! preg_match('/\.(jpe?g|png|webp|gif|avif)$/i', $rel)) {
+                    continue; // в папку, открытую из интернета, кладём только картинки — не скрипты и не HTML
+                }
                 $dest = $public . '/' . $rel;
                 if (! is_dir(dirname($dest))) {
                     mkdir(dirname($dest), 0775, true);
