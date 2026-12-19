@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // Часовой пояс магазина (см. AppServiceProvider)
+    'timezone' => env('APP_TIMEZONE', 'Europe/Kyiv'),
+
     // Новая Почта: бесплатный ключ из бизнес-кабинета (для выбора города и отделения)
     'novaposhta' => [
         'api_key' => env('NOVAPOSHTA_API_KEY'),

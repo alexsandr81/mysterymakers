@@ -50,6 +50,13 @@ class ShopTest extends TestCase
         $this->assertFileExists(public_path('robots.txt'));
     }
 
+    public function test_shop_works_in_configured_timezone(): void
+    {
+        $this->assertNotSame('', (string) config('shop.timezone'));
+        $this->assertSame(config('shop.timezone'), config('app.timezone'));
+        $this->assertSame(config('shop.timezone'), now()->timezoneName);
+    }
+
     public function test_admin_access_rules(): void
     {
         $this->get('/admin')->assertRedirect();

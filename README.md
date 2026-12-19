@@ -161,7 +161,7 @@ MAIL_PASSWORD=пароль_приложения_без_пробелов
 MAIL_FROM_ADDRESS=ваш@gmail.com
 MAIL_FROM_NAME="MysteryMakers"
 
-# Часовой пояс (рекомендуется, чтобы даты в заказах были по Киеву)
+# Часовой пояс (по умолчанию и так Киев; строку можно не писать)
 APP_TIMEZONE=Europe/Kyiv
 ```
 
